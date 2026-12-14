@@ -100,6 +100,8 @@ background:conic-gradient(#ffd9d9 0 45deg,#fff0bf 0 90deg,#d3f5ec 0 135deg,#e1db
 .wheel img{width:23%}
 .pin{position:absolute;top:-14px;left:50%;margin-left:-16px;z-index:2;border:16px solid transparent;border-top:30px solid var(--coral);border-bottom:0;filter:drop-shadow(0 2px 0 var(--ink))}
 /* balloons */
+.speed{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:500}
+.speed input{width:min(56vw,300px);height:32px;accent-color:var(--coral)}
 .sky{position:relative;flex:1;width:100%;min-height:340px;overflow:hidden;border-radius:24px;background:linear-gradient(#bfe6ff,#eaf8ff)}
 .bal{position:absolute;bottom:-190px;width:118px;height:140px;border-radius:50% 50% 48% 48%;background:var(--c);display:grid;place-items:center;animation:rise linear forwards;box-shadow:inset -10px -12px 0 rgba(0,0,0,.12)}
 .bal::after{content:"";position:absolute;top:100%;left:50%;width:2px;height:46px;background:var(--ink);opacity:.5}
@@ -108,7 +110,15 @@ background:conic-gradient(#ffd9d9 0 45deg,#fff0bf 0 90deg,#d3f5ec 0 135deg,#e1db
 .sky.paused .bal{animation-play-state:paused}
 @keyframes rise{to{bottom:108%}}
 /* race */
-.board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(100%,calc((100vh - 290px)*1.25),640px)}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;width:min(100%,calc((100vh - 300px)*1.2),720px)}
+.players{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.pl{display:flex;align-items:center;gap:10px;background:var(--card);border:3px solid var(--line);border-radius:22px;padding:8px 14px;opacity:.45;font-family:var(--disp);font-size:1.1rem}
+.pl.on{opacity:1;border-color:var(--sun);background:#fff6d1;box-shadow:0 5px 0 var(--sun)}
+.pl>img{width:44px}
+.die{width:62px;height:62px;background:#fff;border:3px solid var(--ink);border-radius:14px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:7px;gap:3px;direction:ltr}
+.die i{border-radius:50%}.die i.p{background:var(--ink)}
+.die.roll{animation:dshake .18s linear infinite}
+@keyframes dshake{25%{transform:rotate(-20deg) scale(1.12)}75%{transform:rotate(20deg) scale(1.12)}}
 .tile{aspect-ratio:1;background:var(--card);border-radius:16px;border:3px solid var(--line);position:relative;padding:14%;display:grid;place-items:center}
 .tile.start{background:#d3f5ec}.tile.end{background:#fff3c4;border-color:var(--sun)}
 .tile em{font-style:normal;font-family:var(--disp);font-weight:700;font-size:.85rem}
@@ -280,25 +290,33 @@ wheel:{name:'גלגל המזל',run(root,my){const N=8,goal=6;let ws,rot=0,count
     await say(ws[i]);count++;upd();busy=false;if(count>=goal)win(reset)};
   reset()}},
 balloons:{name:'בלונים',run(root,my){const goal=8;let count=0,paused=false;
-  const prog=el('p','turn'),sky=el('div','sky');root.append(prog,sky);
+  let sp=Math.min(3,Math.max(.5,+cfg.bal||1.8));const prog=el('p','turn'),bar=el('label','speed','<span>לאט</span><input type="range" id="balSpeed" min="0.5" max="3" step="0.1" aria-label="מהירות הבלונים"><span>מהר</span>'),sky=el('div','sky');root.append(prog,bar,sky);
+  const rg=bar.querySelector('input');rg.value=sp;rg.oninput=()=>{sp=+rg.value;cfg.bal=sp;save('shin.cfg',cfg)};
   const cols=['#ff6b6b','#ffc93c','#2ec4a6','#7b5cff','#ff8fd0','#4aa8ff'];const upd=()=>prog.textContent='פוצצנו '+count+' מתוך '+goal;
-  function spawn(){if(my!==gen){clearInterval(t);return}if(paused||sky.children.length>=5)return;
-    const w=pick(1)[0],b=el('button','bal',img(w));b.style.cssText=`left:${3+rnd(72)}%;--c:${cols[rnd(6)]};animation-duration:${10+rnd(5)}s`;
+  function spawn(){if(my!==gen)return;if(paused||sky.children.length>=5)return;
+    const w=pick(1)[0],b=el('button','bal',img(w));b.style.cssText=`left:${3+rnd(72)}%;--c:${cols[rnd(6)]};animation-duration:${((10+rnd(5))/sp).toFixed(1)}s`;
     b.addEventListener('animationend',()=>b.remove());
     b.onclick=async()=>{if(paused)return;paused=true;sky.classList.add('paused');b.classList.add('pop');await say(w);b.remove();count++;upd();sky.classList.remove('paused');
       if(count>=goal){sky.innerHTML='';win(()=>{count=0;upd();paused=false})}else paused=false};
     sky.append(b)}
-  const t=setInterval(spawn,1600);spawn();upd()}},
-race:{name:'מרוץ השבלול',run(root,my){const N=20;let ws,me,sn,busy;
-  const msg=el('p','turn'),board=el('div','board'),btn=el('button','btn go big','זורקים קובייה');root.append(msg,board,btn);
-  function draw(){[...board.children].forEach((t,i)=>{t.querySelector('.toks').innerHTML=(i===me?'<img class="tok" src="img/star.png" alt="אני">':'<span></span>')+(i===sn?'<img class="tok" src="img/shablul.png" alt="שבלול">':'')})}
-  function reset(){ws=pick(N-2);me=0;sn=0;busy=false;board.innerHTML='';msg.textContent='הכוכב שלך. מי יגיע ראשון לגביע?';
-    for(let i=0;i<N;i++){const r=Math.floor(i/5),c=r%2?4-i%5:i%5,t=el('div','tile'+(i===0?' start':i===N-1?' end':''));t.style.gridRow=r+1;t.style.gridColumn=c+1;
-      t.innerHTML=(i===0?'<em>התחלה</em>':i===N-1?'<img src="img/trophy.png" alt="סיום">':img(ws[i-1]))+'<span class="toks"></span>';board.append(t)}draw()}
-  async function move(who,n){for(let s=0;s<n;s++){if(who==='me'){if(me<N-1)me++}else if(sn<N-1)sn++;draw();await wait(380);if(my!==gen)return}}
-  btn.onclick=async()=>{if(busy)return;busy=true;const d=1+rnd(4);msg.textContent='יצא '+d+'!';await move('me',d);if(my!==gen)return;
-    if(me>=N-1){win(reset);return}await say(ws[me-1]);const s=1+rnd(2);msg.textContent='השבלול זוחל '+s;await move('sn',s);if(my!==gen)return;
-    if(sn>=N-1){win(reset,{t:'השבלול הגיע ראשון',s:'ננסה עוד פעם?'});return}msg.textContent='התור שלך';busy=false};
+  (function loop(){if(my!==gen)return;spawn();setTimeout(loop,1600/sp)})();upd()}},
+race:{name:'מרוץ השבלול',run(root,my){const N=30,PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};let ws,pos,turn,busy;
+  const msg=el('p','turn'),pls=el('div','players'),board=el('div','board');root.append(msg,pls,board);
+  const P=[{img:'star',name:'כוכב'},{img:'shablul',name:'שבלול'}];
+  const face=(d,n)=>d.innerHTML=[...Array(9)].map((_,k)=>`<i${PIP[n].includes(k)?' class="p"':''}></i>`).join('');
+  P.forEach((p,i)=>{p.b=el('button','pl',`<img src="img/${p.img}.png" alt=""><b>${p.name}</b><span class="die"></span>`);p.b.setAttribute('aria-label','קובייה של ה'+p.name);p.d=p.b.querySelector('.die');p.b.onclick=()=>roll(i);pls.append(p.b)});
+  function draw(){[...board.children].forEach((t,i)=>{t.querySelector('.toks').innerHTML=(i===pos[0]?'<img class="tok" src="img/star.png" alt="כוכב">':'<span></span>')+(i===pos[1]?'<img class="tok" src="img/shablul.png" alt="שבלול">':'')})}
+  function upd(){P.forEach((p,i)=>p.b.classList.toggle('on',i===turn));msg.textContent='תור ה'+P[turn].name+' · לוחצים על הקובייה'}
+  function reset(){ws=pick(N-2);pos=[0,0];turn=0;busy=false;board.innerHTML='';
+    for(let i=0;i<N;i++){const r=Math.floor(i/6),c=r%2?5-i%6:i%6,t=el('div','tile'+(i===0?' start':i===N-1?' end':''));t.style.gridRow=r+1;t.style.gridColumn=c+1;
+      t.innerHTML=(i===0?'<em>התחלה</em>':i===N-1?'<img src="img/trophy.png" alt="סיום">':img(ws[i-1]))+'<span class="toks"></span>';board.append(t)}
+    P.forEach(p=>face(p.d,1));draw();upd()}
+  async function roll(i){if(busy||i!==turn)return;busy=true;const p=P[i];let n=1;p.d.classList.add('roll');
+    for(let k=0;k<10;k++){n=1+rnd(6);face(p.d,n);await wait(90);if(my!==gen)return}
+    p.d.classList.remove('roll');ding();msg.textContent='ה'+p.name+' קיבל '+n+'!';await wait(600);if(my!==gen)return;
+    for(let s=0;s<n&&pos[i]<N-1;s++){pos[i]++;draw();await wait(380);if(my!==gen)return}
+    if(pos[i]>=N-1){win(reset,{t:'ה'+p.name+' ניצח!'});return}
+    await say(ws[pos[i]-1]);turn=1-turn;upd();busy=false}
   reset()}},
 missing:{name:'מה נעלם?',run(root,my){const goal=5;let count=0;
   const msg=el('p','turn'),row=el('div','cards'),act=el('div','act');root.append(msg,row,act);
